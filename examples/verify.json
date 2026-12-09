@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "base": "https://plucklive.com",
+  "elapsedSeconds": 5.17,
+  "checks": [
+    {
+      "check": "preview score-hook",
+      "ok": true,
+      "detail": "weak"
+    },
+    {
+      "check": "preview seo-meta-audit",
+      "ok": true,
+      "detail": 68
+    },
+    {
+      "check": "preview domain-intel",
+      "ok": true,
+      "detail": 100
+    },
+    {
+      "check": "mcp initialize",
+      "ok": true,
+      "detail": {
+        "name": "pluck-mcp",
+        "version": "1.2.0"
+      }
+    },
+    {
+      "check": "mcp tools/list",
+      "ok": true,
+      "detail": 16
+    },
+    {
+      "check": "x402 challenge is 402 (unpaid)",
+      "ok": true,
+      "detail": 402
+    }
+  ]
+}
