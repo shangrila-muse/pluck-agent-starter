@@ -4,7 +4,7 @@
   "paymentRequired": true,
   "challenge": {
     "x402Version": 2,
-    "error": "Payment Required via x402 v2 (Base USDC) or pass x-pluck-key header.",
+    "error": "Payment Required via x402 v2 Base USDC (Coinbase CDP facilitator), Tempo MPP, or x-pluck-key header. Unlock unlimited $5 Pro Pass via POST https://plucklive.com/api/x402/pro-pass (or https://plucklive.com/pricing?plan=pass) | Evaluation key (3 x402 / 10 v1 calls/day): https://plucklive.com/api/keys/free",
     "resource": {
       "url": "https://plucklive.com/api/x402/score-hook?hook=test",
       "method": "GET",
@@ -119,8 +119,22 @@
             }
           }
         }
+      },
+      "pluck": {
+        "freePreviewUrl": "https://plucklive.com/api/v1/score-hook?hook=test",
+        "freeTrialKeyUrl": "https://plucklive.com/api/keys/free",
+        "mcpEndpoint": "https://plucklive.com/api/mcp",
+        "instantPassUrl": "https://plucklive.com/pricing?plan=pass",
+        "whopFixKitUrl": "https://whop.com/checkout/plan_P6XDichbyUfti",
+        "x402ProPassUrl": "https://plucklive.com/api/x402/pro-pass",
+        "x402FixKitUrl": "https://plucklive.com/api/x402/compliance-fix-kit"
       }
-    }
+    },
+    "cardProPassUrl": "https://plucklive.com/pricing?plan=pass",
+    "x402ProPassUrl": "https://plucklive.com/api/x402/pro-pass",
+    "fixKitUrl": "https://plucklive.com/pricing?plan=fix-kit",
+    "freeTrialKeyUrl": "https://plucklive.com/api/keys/free",
+    "freeTrialNote": "Pay per call via Coinbase CDP x402 Base USDC, unlock an instant unlimited $5 Pro Pass by card (https://plucklive.com/pricing?plan=pass) or Base USDC (https://plucklive.com/api/x402/pro-pass), or try up to 3 free evaluation calls/day (10/day on /api/v1/* and MCP) via https://plucklive.com/api/keys/free."
   },
   "note": "Read-only inspection. This starter never signs or pays; use an x402 client or an x-pluck-key to call paid endpoints."
 }

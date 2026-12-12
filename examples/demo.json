@@ -24,32 +24,34 @@
   },
   "storeAudit": {
     "url": "https://plucklive.com/",
-    "seoGeoScore": 68,
-    "grade": "C",
+    "seoGeoScore": 76,
+    "grade": "B",
     "title": {
-      "text": "Pluck | Interactive AI Live Shopping Hosts",
-      "length": 42,
+      "text": "Pluck | TikTok Shop Compliance Guard & 23 Ecommerce APIs",
+      "length": 56,
       "ok": true
     },
     "description": {
-      "text": "Pluck turns any product URL into an interactive 9:16 AI host shoppers can question live and buy from in one tap.",
-      "length": 112,
-      "ok": true
+      "text": "Fix TikTok Shop US post-Dec 8 AHR violations, 31-day settlement holds, and SPS drops. Free 25-SKU Shopify scanner, Seller Center Appeal #1 & #2 generator, Chrome extension, and 23 x402/MCP APIs.",
+      "length": 194,
+      "ok": false
     },
     "canonical": null,
-    "h1Count": 0,
+    "h1Count": 1,
     "hasViewport": true,
     "hasOpenGraph": true,
     "hasTwitterCard": true,
-    "jsonLdTypes": [],
+    "jsonLdTypes": [
+      "SoftwareApplication",
+      "Offer"
+    ],
     "hasLlmsTxt": true,
     "robotsTxtFound": true,
     "aiCrawlersBlocked": [],
     "fixes": [
-      "Add <link rel=\"canonical\"> to consolidate ranking signals.",
-      "Use exactly one <h1> heading (found 0).",
-      "Add Schema.org JSON-LD (Product, Offer, FAQPage) for AI search citations."
+      "Set meta description to 90-170 chars (currently 194).",
+      "Add <link rel=\"canonical\"> to consolidate ranking signals."
     ],
-    "latencyMs": 34
+    "latencyMs": 41
   }
 }
