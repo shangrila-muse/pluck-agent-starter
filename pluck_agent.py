@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -58,6 +59,12 @@ def http_json(method: str, url: str, payload: dict | None = None) -> tuple[int, 
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("User-Agent", USER_AGENT)
     req.add_header("Accept", "application/json, text/event-stream")
+    # Optional free evaluation / Pro key (see plucklive.com/agents). Unkeyed
+    # previews are rate-limited, so PLUCK_KEY raises the daily allowance.
+    # The key is read from the environment only and never printed.
+    pluck_key = os.environ.get("PLUCK_KEY")
+    if pluck_key:
+        req.add_header("x-pluck-key", pluck_key)
     if data is not None:
         req.add_header("Content-Type", "application/json")
     try:
@@ -110,7 +117,8 @@ def cmd_hook(args: argparse.Namespace) -> int:
 
 def cmd_markdown(args: argparse.Namespace) -> int:
     body = preview("url-markdown", {"url": args.url})
-    if not args.full and isinstance(body.get("markdown"), str):
+    if (not args.full and isinstance(body.get("markdown"), str)
+            and len(body["markdown"]) > 1200):
         body = dict(body, markdown=body["markdown"][:1200] + "\n... [truncated, use --full]")
     emit(body)
     return 0
@@ -136,7 +144,8 @@ def cmd_mcp_tools(_args: argparse.Namespace) -> int:
         "server": init.get("serverInfo"),
         "protocolVersion": init.get("protocolVersion"),
         "toolCount": len(tools),
-        "tools": [{"name": t["name"], "description": t["description"]} for t in tools],
+        "tools": [{"name": t.get("name"), "description": t.get("description", "")}
+                  for t in tools],
     })
     return 0
 
@@ -146,34 +155,47 @@ def cmd_mcp_call(args: argparse.Namespace) -> int:
         arguments = json.loads(args.arguments)
     except json.JSONDecodeError as exc:
         raise PluckError(f"arguments must be a JSON object: {exc}") from exc
+    if not isinstance(arguments, dict):
+        raise PluckError("arguments must be a JSON object, e.g. '{\"hook\": \"...\"}'")
     result = mcp_call("tools/call", {"name": args.tool, "arguments": arguments}, request_id=3)
     # MCP returns tool output as text content; unwrap JSON text when present.
+    # Every content block is shown, and a tool-level error exits non-zero.
     texts = [c.get("text", "") for c in result.get("content", []) if c.get("type") == "text"]
+    if not texts:
+        emit(result)
     for text in texts:
         try:
             emit(json.loads(text))
-            return 0
         except json.JSONDecodeError:
             print(text)
-    if not texts:
-        emit(result)
-    return 0
+    return 1 if result.get("isError") else 0
 
 
 def cmd_x402_check(args: argparse.Namespace) -> int:
-    """Inspect a paid endpoint's 402 challenge. Never signs, never pays."""
-    url = f"{BASE}/api/x402/{args.endpoint}?" + urllib.parse.urlencode(
-        dict(pair.split("=", 1) for pair in args.param))
+    """Inspect a paid endpoint's 402 challenge. Never signs, never pays.
+
+    HTTP 402 here is the expected, healthy result: it is the payment
+    challenge (price, network, asset, payTo), not a broken tool. A real
+    x402 client or an x-pluck-key is what resolves it.
+    """
+    params = {}
+    for pair in args.param:
+        if "=" not in pair:
+            raise PluckError(f"--param must be key=value, got {pair!r}")
+        key, value = pair.split("=", 1)
+        params[key] = value
+    url = f"{BASE}/api/x402/{args.endpoint}?" + urllib.parse.urlencode(params)
     status, headers, body = http_json("GET", url)
     emit({
         "url": url,
         "httpStatus": status,
         "paymentRequired": status == 402,
-        "challenge": body if status == 402 else None,
+        "challenge": body,
         "note": "Read-only inspection. This starter never signs or pays; "
                 "use an x402 client or an x-pluck-key to call paid endpoints.",
     })
-    return 0
+    # 402 is success for an inspector; anything else (404, 429, 5xx) is not.
+    return 0 if status == 402 else 1
 
 
 DEMO_HOOKS = [
@@ -190,7 +212,8 @@ def cmd_demo(_args: argparse.Namespace) -> int:
         result = preview("score-hook", {"hook": hook})
         ranked.append({"hook": hook, "score": result.get("score"),
                        "verdict": result.get("verdict")})
-    ranked.sort(key=lambda row: row["score"] or 0, reverse=True)
+    ranked.sort(key=lambda row: row["score"] if isinstance(row["score"], (int, float)) else -1,
+                reverse=True)
     emit({
         "workflow": "rank TikTok hooks, then SEO/GEO audit the storefront",
         "rankedHooks": ranked,
@@ -205,28 +228,32 @@ def cmd_verify(_args: argparse.Namespace) -> int:
     started = time.time()
     checks = []
 
-    def check(name: str, fn) -> None:
+    def check(name: str, fn, valid=lambda detail: detail is not None) -> None:
         try:
             detail = fn()
-            checks.append({"check": name, "ok": True, "detail": detail})
-        except PluckError as exc:
+            checks.append({"check": name, "ok": bool(valid(detail)), "detail": detail})
+        except (PluckError, KeyError, TypeError) as exc:
             checks.append({"check": name, "ok": False, "detail": str(exc)})
 
     check("preview score-hook", lambda: preview(
         "score-hook", {"hook": DEMO_HOOKS[0]}).get("verdict"))
     check("preview seo-meta-audit", lambda: preview(
-        "seo-meta-audit", {"url": "https://plucklive.com"}).get("seoGeoScore"))
+        "seo-meta-audit", {"url": "https://plucklive.com"}).get("seoGeoScore"),
+        valid=lambda detail: isinstance(detail, (int, float)))
     check("preview domain-intel", lambda: preview(
-        "domain-intel", {"domain": "shopify.com"}).get("securityScore"))
+        "domain-intel", {"domain": "shopify.com"}).get("securityScore"),
+        valid=lambda detail: isinstance(detail, (int, float)))
     check("mcp initialize", lambda: mcp_call("initialize", {
         "protocolVersion": "2025-06-18", "capabilities": {},
         "clientInfo": {"name": "pluck-agent-starter", "version": "1.0"},
     }).get("serverInfo"))
-    check("mcp tools/list", lambda: len(mcp_call("tools/list", {}, request_id=2)["tools"]))
+    check("mcp tools/list", lambda: len(mcp_call("tools/list", {}, request_id=2)["tools"]),
+        valid=lambda detail: isinstance(detail, int) and detail > 0)
     check("x402 challenge is 402 (unpaid)", lambda: http_json(
-        "GET", BASE + "/api/x402/score-hook?hook=test")[0])
+        "GET", BASE + "/api/x402/score-hook?hook=test")[0],
+        valid=lambda detail: detail == 402)
 
-    ok = all(c["ok"] for c in checks) and checks[-1]["detail"] == 402
+    ok = all(c["ok"] for c in checks)
     emit({"ok": ok, "base": BASE, "elapsedSeconds": round(time.time() - started, 2),
           "checks": checks})
     return 0 if ok else 1
